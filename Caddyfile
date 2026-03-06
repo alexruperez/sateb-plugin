@@ -1,0 +1,35 @@
+comet.example.com {
+	reverse_proxy comet:8000
+
+	# Protect /configure with basicauth
+	# Generate hashes with: caddy hash-password --plaintext 'your_password'
+	basicauth /configure* {
+		# username CHANGE_ME_BCRYPT_HASH
+	}
+	# Protect /admin with basicauth
+	basicauth /admin* {
+		# admin CHANGE_ME_BCRYPT_HASH
+	}
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+	}
+}
+
+jackett.example.com {
+	reverse_proxy jackett:9117
+
+	basicauth * {
+		# admin CHANGE_ME_BCRYPT_HASH
+	}
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+	}
+}

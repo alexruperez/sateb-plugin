@@ -1,0 +1,193 @@
+services:
+  # ============================================
+  # COMET - Main search/streaming addon
+  # ============================================
+  comet:
+    image: g0ldyy/comet:latest
+    container_name: comet
+    restart: unless-stopped
+    expose:
+      - "8000"
+    environment:
+      # --- General ---
+      FASTAPI_HOST: "0.0.0.0"
+      FASTAPI_PORT: "8000"
+      FASTAPI_WORKERS: "1"
+
+      # --- PostgreSQL ---
+      DATABASE_TYPE: "postgresql"
+      DATABASE_URL: "comet:CHANGE_ME_COMET_DB_PASSWORD@comet-postgres:5432/comet"
+
+      # --- Zilean (DMM hashes) ---
+      ZILEAN_URL: "http://zilean:8181"
+      SCRAPE_ZILEAN: "true"
+
+      # --- Jackett (trackers) ---
+      JACKETT_URL: "http://jackett:9117"
+      JACKETT_API_KEY: "CHANGE_ME_JACKETT_API_KEY"
+      SCRAPE_JACKETT: "true"
+
+      # --- Debrid Proxy ---
+      PROXY_DEBRID_STREAM: "true"
+      PROXY_DEBRID_STREAM_PASSWORD: "CHANGE_ME_PROXY_PASSWORD"
+      PROXY_DEBRID_STREAM_DEBRID_DEFAULT_SERVICE: "realdebrid"
+      PROXY_DEBRID_STREAM_DEBRID_DEFAULT_APIKEY: ""
+
+      # --- Background Scraper ---
+      BACKGROUND_SCRAPER_ENABLED: "true"
+      BACKGROUND_SCRAPER_CONCURRENT_WORKERS: "1"
+      BACKGROUND_SCRAPER_INTERVAL: "3600"
+      BACKGROUND_SCRAPER_MAX_MOVIES_PER_RUN: "50"
+      BACKGROUND_SCRAPER_MAX_SERIES_PER_RUN: "50"
+
+      # --- Addon name in Stremio ---
+      ADDON_NAME: "Sateb Plugin"
+    depends_on:
+      comet-postgres:
+        condition: service_healthy
+      zilean:
+        condition: service_started
+      jackett:
+        condition: service_started
+    networks:
+      - stremio
+
+  comet-postgres:
+    image: postgres:16-alpine
+    container_name: comet-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: comet
+      POSTGRES_USER: comet
+      POSTGRES_PASSWORD: CHANGE_ME_COMET_DB_PASSWORD
+    volumes:
+      - comet_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U comet"]
+      interval: 10s
+      timeout: 30s
+      retries: 30
+      start_period: 60s
+    networks:
+      - stremio
+
+  # ============================================
+  # ZILEAN - DMM hash indexer
+  # ============================================
+  zilean:
+    image: ipromknight/zilean:latest
+    container_name: zilean
+    restart: unless-stopped
+    expose:
+      - "8181"
+    environment:
+      Zilean__Database__ConnectionString: "Host=zilean-postgres;Port=5432;Database=zilean;Username=zilean;Password=CHANGE_ME_ZILEAN_DB_PASSWORD;Timeout=30;Command Timeout=3600;Keepalive=30"
+      Zilean__Dmm__EnableScraping: "true"
+      Zilean__Dmm__EnableEndpoint: "true"
+      Zilean__Imdb__EnableEndpoint: "true"
+      Zilean__Imdb__EnableImportMatching: "true"
+    depends_on:
+      zilean-postgres:
+        condition: service_healthy
+    networks:
+      - stremio
+
+  # ============================================
+  # POSTGRESQL - Zilean database
+  # ============================================
+  zilean-postgres:
+    image: postgres:16-alpine
+    container_name: zilean-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zilean
+      POSTGRES_USER: zilean
+      POSTGRES_PASSWORD: CHANGE_ME_ZILEAN_DB_PASSWORD
+    volumes:
+      - zilean_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zilean"]
+      interval: 10s
+      timeout: 30s
+      retries: 30
+      start_period: 60s
+    networks:
+      - stremio
+
+  # ============================================
+  # MEDIAFLOW PROXY - Streaming proxy
+  # ============================================
+  mediaflow:
+    image: mhdzumair/mediaflow-proxy:latest
+    container_name: mediaflow
+    restart: unless-stopped
+    expose:
+      - "8888"
+    environment:
+      API_PASSWORD: "CHANGE_ME_MEDIAFLOW_PASSWORD"
+    networks:
+      - stremio
+
+  # ============================================
+  # FLARESOLVERR - Cloudflare bypass for Jackett
+  # ============================================
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Madrid
+      LOG_LEVEL: info
+    expose:
+      - "8191"
+    networks:
+      - stremio
+
+  # ============================================
+  # JACKETT - Tracker indexer
+  # ============================================
+  jackett:
+    image: linuxserver/jackett:latest
+    container_name: jackett
+    restart: unless-stopped
+    expose:
+      - "9117"
+    environment:
+      PUID: 1000
+      PGID: 1000
+      TZ: Europe/Madrid
+    volumes:
+      - jackett_config:/config
+    networks:
+      - stremio
+
+  # ============================================
+  # CADDY - Reverse proxy with automatic HTTPS
+  # ============================================
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - comet
+      - jackett
+    networks:
+      - stremio
+
+volumes:
+  comet_postgres_data:
+  zilean_postgres_data:
+  jackett_config:
+  caddy_data:
+  caddy_config:
+
+networks:
+  stremio:
+    driver: bridge
