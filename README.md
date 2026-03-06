@@ -35,7 +35,7 @@ Stremio --> Caddy (HTTPS) --> Comet --> Zilean (DMM hashes)
 ### 1. Clone the repo
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/sateb-plugin.git
+git clone https://github.com/alexruperez/sateb-plugin.git
 cd sateb-plugin
 ```
 
