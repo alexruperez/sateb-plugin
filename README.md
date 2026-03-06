@@ -12,78 +12,81 @@ Stremio --> Caddy (HTTPS) --> Comet --> Zilean (DMM hashes)
 
 ## Services
 
-| Service | Internal Port | Description |
-|---|---|---|
-| **Comet** | 8000 | Main addon — search and streaming |
-| **Comet PostgreSQL** | 5432 | Comet cache database |
-| **Zilean** | 8181 | DMM hash indexer with IMDB matching |
-| **Zilean PostgreSQL** | 5432 | Indexed torrents database |
-| **Jackett** | 9117 | Tracker indexer |
-| **FlareSolverr** | 8191 | Cloudflare bypass for protected trackers |
-| **MediaFlow Proxy** | 8888 | Streaming proxy (internal, no public access) |
-| **Caddy** | 80/443 | Reverse proxy with automatic HTTPS (Let's Encrypt) |
+| Service | Description |
+|---|---|
+| **Comet** | Main addon — search and streaming |
+| **Comet PostgreSQL** | Comet cache database |
+| **Zilean** | DMM hash indexer with IMDB matching |
+| **Zilean PostgreSQL** | Indexed torrents database |
+| **Jackett** | Tracker indexer |
+| **FlareSolverr** | Cloudflare bypass for protected trackers |
+| **MediaFlow Proxy** | Streaming proxy (internal only) |
+| **Caddy** | Reverse proxy with automatic HTTPS (Let's Encrypt) |
 
 ## Requirements
 
-- A VPS or server running Linux (Ubuntu 22.04+ recommended)
-- Minimum 4 vCores / 4 GB RAM / 50 GB SSD
-- Docker + Docker Compose installed
-- A domain with DNS pointing to the server (DNS only, no Cloudflare proxy)
+- A VPS or server with Linux (Ubuntu 22.04+ recommended)
+- Minimum 4 vCores, 4 GB RAM, 50 GB SSD
+- Docker and Docker Compose installed
+- A domain with two DNS A records pointing to the server IP (no Cloudflare proxy)
 
-## Initial Setup
+## Quick Start (3 steps)
 
-### 1. Clone the repo
+### 1. Clone and run setup
 
 ```bash
 git clone https://github.com/alexruperez/sateb-plugin.git
 cd sateb-plugin
+./setup.sh
 ```
 
-### 2. Generate passwords
+The setup script will ask you for:
+- Your two domains (e.g. `comet.yourdomain.com` and `jackett.yourdomain.com`)
+- An admin password for the web panels
+- Your timezone
 
-Generate random passwords for the services. You can use:
+It will automatically generate all service passwords, configure the Caddyfile, and create your `.env` file.
 
-```bash
-openssl rand -hex 16
-```
-
-### 3. Configure docker-compose.yml
-
-Replace all `CHANGE_ME_*` values in `docker-compose.yml`:
-
-| Variable | Where it appears | Description |
-|---|---|---|
-| `CHANGE_ME_COMET_DB_PASSWORD` | comet + comet-postgres | PostgreSQL password for Comet |
-| `CHANGE_ME_ZILEAN_DB_PASSWORD` | zilean + zilean-postgres | PostgreSQL password for Zilean |
-| `CHANGE_ME_JACKETT_API_KEY` | comet | Jackett API key (obtained from the Jackett panel) |
-| `CHANGE_ME_PROXY_PASSWORD` | comet | Debrid stream proxy password |
-| `CHANGE_ME_MEDIAFLOW_PASSWORD` | mediaflow | MediaFlow API password |
-
-**Important**: Each database password must match between the service that uses it and the corresponding PostgreSQL container.
-
-### 4. Configure Caddyfile
-
-1. Replace `comet.example.com` and `jackett.example.com` with your actual domains
-2. Generate bcrypt hashes for basicauth:
-
-```bash
-docker run --rm caddy:2-alpine caddy hash-password --plaintext 'your_password'
-```
-
-3. Uncomment and configure the basicauth lines in the `Caddyfile`
-
-### 5. Start everything
+### 2. Start the stack
 
 ```bash
 sudo docker compose up -d
+```
 
-# Wait for Zilean to index (~1-2 hours the first time)
+The first startup takes 1-2 hours while Zilean indexes DMM hashes and IMDB data. You can monitor progress with:
+
+```bash
 sudo docker compose logs -f zilean
 ```
 
+### 3. Get the Jackett API key
+
+Once the stack is running:
+
+1. Open `https://your-jackett-domain` in your browser (use the admin credentials from setup)
+2. Copy the API key shown at the top of the Jackett page
+3. Paste it in your `.env` file:
+   ```
+   JACKETT_API_KEY=your_key_here
+   ```
+4. Apply the change:
+   ```bash
+   sudo docker compose up -d --no-deps comet
+   ```
+
+That's it! Go to `https://your-comet-domain/configure` to set up Stremio.
+
+## Stremio Configuration
+
+1. Open `https://your-comet-domain/configure` (requires the admin credentials from setup)
+2. Configure resolutions, languages, and your Real-Debrid API key
+3. Click **Install**
+
+For torrent mode (without Real-Debrid): install the addon a second time without an API key and with "Enable Torrent Mode" enabled.
+
 ## Common Operations
 
-### Update images
+### Update all images
 
 ```bash
 sudo docker compose pull
@@ -91,16 +94,16 @@ sudo docker compose up -d
 sudo docker image prune -f
 ```
 
-### Restart a service without touching the others
+### Restart a single service
 
 ```bash
 sudo docker compose restart comet
 ```
 
-### Apply docker-compose.yml changes to a service
+### Apply .env changes to a service
 
 ```bash
-sudo docker compose up -d --no-deps <service>
+sudo docker compose up -d --no-deps comet
 ```
 
 ### View logs
@@ -114,7 +117,7 @@ sudo docker compose logs --tail 20 zilean
 
 ```bash
 sudo docker compose ps
-curl -s https://YOUR_DOMAIN/health
+curl -s https://YOUR_COMET_DOMAIN/health
 ```
 
 ### Monitor Zilean indexing
@@ -123,37 +126,62 @@ curl -s https://YOUR_DOMAIN/health
 sudo docker compose exec zilean-postgres psql -U zilean -c "SELECT COUNT(*) FROM \"Torrents\";"
 ```
 
-### Disk usage
+## Manual Setup (without setup.sh)
 
-```bash
-df -h /
-sudo docker system df
-```
+If you prefer to configure everything manually:
 
-## Stremio Configuration
+1. Copy `.env.example` to `.env`
+2. Generate passwords with `openssl rand -hex 16` and fill them in
+3. Generate a bcrypt hash: `docker run --rm caddy:2-alpine caddy hash-password --plaintext 'your_password'`
+4. Edit `Caddyfile`: replace `comet.example.com` / `jackett.example.com` with your domains, and add the bcrypt hash to the basicauth blocks
+5. Run `sudo docker compose up -d`
 
-1. Go to `https://YOUR_COMET_DOMAIN/configure` (requires basicauth if configured)
-2. Set up resolutions, languages, Real-Debrid API key
-3. Click **Install**
+## Security Notes
 
-For torrent mode (without debrid): install the addon a second time without an API key and with "Enable Torrent Mode" enabled.
-
-## Security
-
-- **This repo should be private** if it contains real passwords
 - Caddy manages HTTPS automatically via Let's Encrypt
-- `/configure` and `/admin` on Comet protected with basicauth
-- Jackett protected with global basicauth
-- MediaFlow only accessible internally (no Caddyfile entry)
-- `PROXY_DEBRID_STREAM_DEBRID_DEFAULT_APIKEY` is empty — each user provides their own API key
+- `/configure` and `/admin` on Comet are protected with basicauth
+- Jackett is protected with global basicauth
+- MediaFlow is only accessible inside the Docker network
+- `PROXY_DEBRID_STREAM_DEBRID_DEFAULT_APIKEY` is empty — each user provides their own Real-Debrid key
+- Comet's admin dashboard password regenerates on each restart (check logs or set `ADMIN_DASHBOARD_PASSWORD` in `.env`)
 
 ## Important Notes
 
-- **Background Scraper** enabled: pre-caches popular content every hour for instant searches
+- **Background Scraper** pre-caches popular content every hour for instant searches
 - **Zilean** re-indexes DMM hashes automatically every hour
-- **FlareSolverr** required for Cloudflare-protected trackers (may fail with some)
-- PostgreSQL and Jackett volumes regenerate on their own, no backup needed
-- Comet's admin password regenerates on each restart (check logs or set with `ADMIN_DASHBOARD_PASSWORD`)
-- First Zilean indexing downloads IMDB basics (~1.3M entries) + DMM hashlists — takes 1-2 hours
+- **FlareSolverr** cannot bypass all Cloudflare challenges — some trackers may fail
+- First search may show "Scraping in progress" — this is normal, subsequent searches are instant
 - `docker compose up -d <service>` without `--no-deps` may recreate dependencies — always use `--no-deps`
-- `docker compose restart` does NOT apply compose file changes — use `up -d --no-deps` for that
+- `docker compose restart` does NOT apply .env/compose changes — use `up -d --no-deps` instead
+
+## Troubleshooting
+
+### Containers won't start
+
+```bash
+sudo docker compose ps       # Check which services are unhealthy
+sudo docker compose logs <service>  # Read the error logs
+```
+
+### Zilean stuck or rate-limited
+
+The DMM server rate-limits by IP. If Zilean keeps failing:
+
+```bash
+# Temporarily disable DMM scraping
+sudo docker compose exec zilean sh -c 'export Zilean__Dmm__EnableScraping=false'
+sudo docker compose restart zilean
+
+# Wait a few hours, then re-enable
+sudo docker compose restart zilean
+```
+
+### No search results in Stremio
+
+1. Check that Zilean has finished indexing (see "Monitor Zilean indexing" above)
+2. Verify the Jackett API key is set in `.env`
+3. Check Comet logs: `sudo docker compose logs comet | grep -E "Zilean|Jackett"`
+
+### SSL certificate issues
+
+Make sure your domains point to the server IP with DNS only (no Cloudflare proxy). Caddy needs direct access to issue Let's Encrypt certificates.
