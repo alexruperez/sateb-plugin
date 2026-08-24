@@ -33,6 +33,9 @@ services:
       PROXY_DEBRID_STREAM_DEBRID_DEFAULT_SERVICE: "realdebrid"
       PROXY_DEBRID_STREAM_DEBRID_DEFAULT_APIKEY: ""
 
+      # --- StremThru (local gateway for debrid services) ---
+      STREMTHRU_URL: "http://stremthru:8080"
+
       # --- Background Scraper ---
       BACKGROUND_SCRAPER_ENABLED: "true"
       BACKGROUND_SCRAPER_CONCURRENT_WORKERS: "1"
@@ -45,6 +48,8 @@ services:
     depends_on:
       comet-postgres:
         condition: service_healthy
+      stremthru:
+        condition: service_started
       zilean:
         condition: service_started
       jackett:
@@ -111,6 +116,22 @@ services:
       timeout: 30s
       retries: 30
       start_period: 60s
+    networks:
+      - stremio
+
+  # ============================================
+  # STREMTHRU - Local gateway for debrid services
+  # ============================================
+  stremthru:
+    image: muniftanjim/stremthru:0.103.2
+    container_name: stremthru
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      STREMTHRU_STORE_TUNNEL: "*:false"
+    volumes:
+      - stremthru_data:/app/data
     networks:
       - stremio
 
@@ -182,6 +203,7 @@ services:
       - stremio
 
 volumes:
+  stremthru_data:
   comet_postgres_data:
   zilean_postgres_data:
   jackett_config:

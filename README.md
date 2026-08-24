@@ -7,7 +7,7 @@ Self-hosted Stremio addon stack with Real-Debrid, deployed with Docker Compose o
 ```
 Stremio --> Caddy (HTTPS) --> Comet --> Zilean (DMM hashes)
                                     --> Jackett (trackers)
-                                    --> Real-Debrid (cache/streaming)
+                                    --> StremThru (local) --> Real-Debrid
 ```
 
 ## Services
@@ -16,6 +16,7 @@ Stremio --> Caddy (HTTPS) --> Comet --> Zilean (DMM hashes)
 |---|---|
 | **Comet** | Main addon — search and streaming |
 | **Comet PostgreSQL** | Comet cache database |
+| **StremThru** | Local gateway between Comet and debrid services |
 | **Zilean** | DMM hash indexer with IMDB matching |
 | **Zilean PostgreSQL** | Indexed torrents database |
 | **Jackett** | Tracker indexer |
@@ -110,6 +111,7 @@ sudo docker compose up -d --no-deps comet
 
 ```bash
 sudo docker compose logs -f comet
+sudo docker compose logs -f stremthru
 sudo docker compose logs --tail 20 zilean
 ```
 
@@ -142,6 +144,8 @@ If you prefer to configure everything manually:
 - `/configure` and `/admin` on Comet are protected with basicauth
 - Jackett is protected with global basicauth
 - MediaFlow is only accessible inside the Docker network
+- StremThru is only accessible inside the Docker network; it does not publish ports or require a domain/TLS
+- Comet uses the local `http://stremthru:8080` endpoint instead of depending on a public StremThru instance
 - `PROXY_DEBRID_STREAM_DEBRID_DEFAULT_APIKEY` is empty — each user provides their own Real-Debrid key
 - Comet's admin dashboard password regenerates on each restart (check logs or set `ADMIN_DASHBOARD_PASSWORD` in `.env`)
 
