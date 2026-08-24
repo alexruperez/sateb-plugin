@@ -20,18 +20,20 @@ Caddy (:80/:443, auto HTTPS via Let's Encrypt)
     |-- comet.yourdomain.com --> Comet (:8000)
     |       |-- Zilean (:8181) --> Zilean PostgreSQL (:5432)
     |       |-- Jackett (:9117) <-- FlareSolverr (:8191)
+    |       |-- StremThru (:8080) --> Real-Debrid
     |       '-- Comet PostgreSQL (:5432)
     '-- jackett.yourdomain.com --> Jackett (:9117) [basicauth protected]
 
 MediaFlow (:8888) -- internal only, no public access
 ```
 
-## Services (8 containers)
+## Services (9 containers)
 
 | Service | Image | Port | Purpose |
 |---|---|---|---|
 | comet | g0ldyy/comet:latest | 8000 | Main addon — search + streaming |
 | comet-postgres | postgres:16-alpine | 5432 | Comet cache DB |
+| stremthru | muniftanjim/stremthru:0.103.2 | 8080 | Local gateway to debrid services |
 | zilean | ipromknight/zilean:latest | 8181 | DMM hash indexer with IMDB matching |
 | zilean-postgres | postgres:16-alpine | 5432 | Zilean torrents DB |
 | jackett | linuxserver/jackett:latest | 9117 | Tracker indexer |
@@ -57,6 +59,7 @@ SCRAPE_JACKETT ("true"), JACKETT_URL, JACKETT_API_KEY
 PROXY_DEBRID_STREAM ("true"), PROXY_DEBRID_STREAM_PASSWORD
 PROXY_DEBRID_STREAM_DEBRID_DEFAULT_SERVICE ("realdebrid")
 PROXY_DEBRID_STREAM_DEBRID_DEFAULT_APIKEY ("" — empty, no fallback)
+STREMTHRU_URL ("http://stremthru:8080" — internal Docker network)
 BACKGROUND_SCRAPER_ENABLED ("true"), BACKGROUND_SCRAPER_CONCURRENT_WORKERS
 BACKGROUND_SCRAPER_INTERVAL, BACKGROUND_SCRAPER_MAX_MOVIES_PER_RUN
 BACKGROUND_SCRAPER_MAX_SERIES_PER_RUN
@@ -94,6 +97,8 @@ Host=zilean-postgres;Port=5432;Database=zilean;Username=zilean;Password=XXX;Time
 - `/configure` and `/admin` on Comet protected with basicauth
 - Jackett protected with basicauth on all routes
 - MediaFlow only accessible within Docker network (no Caddyfile entry)
+- StremThru only accessible within Docker network; port 8080 is not published
+- Comet sends debrid requests to the local StremThru instance instead of a public endpoint
 - `PROXY_DEBRID_STREAM_DEBRID_DEFAULT_APIKEY` is empty — users must provide their own RD key
 - Admin dashboard password regenerates on each restart (check logs or set `ADMIN_DASHBOARD_PASSWORD`)
 - Headers: `-Server`, `X-Content-Type-Options nosniff`, `X-Frame-Options DENY`, `Referrer-Policy no-referrer`
@@ -147,6 +152,8 @@ sudo docker compose down -v              # Destroys ALL volumes including databa
 
 10. **PostgreSQL healthcheck timing**: First initialization can take >2 minutes on slow disk. Use `start_period: 60s` and `retries: 30` in healthcheck to avoid false unhealthy status.
 
+11. **Comet debrid requests use StremThru**: Keep `STREMTHRU_URL=http://stremthru:8080` and the local StremThru service enabled. No public StremThru domain, TLS certificate, or host port is required.
+
 ## Useful Commands
 
 ```bash
@@ -163,6 +170,7 @@ sudo docker system df
 # Test stream search (replace BASE64_CONFIG with your encoded config)
 curl -s "https://YOUR_COMET_DOMAIN/BASE64_CONFIG/stream/movie/tt0499549.json" | python3 -m json.tool
 
-# Health check
+# Health checks
 curl -s https://YOUR_COMET_DOMAIN/health
+sudo docker compose exec -T comet python -c "import urllib.request; print(urllib.request.urlopen('http://stremthru:8080/v0/health', timeout=5).read().decode())"
 ```
