@@ -136,12 +136,14 @@ JACKETT_API_KEY=
 
 BASICAUTH_USER=${BASICAUTH_USER}
 BASICAUTH_HASH=${BASICAUTH_HASH}
+CONFIGURE_PAGE_PASSWORD=${ADMIN_PASSWORD}
 
 TZ=${TZ}
 
 FASTAPI_WORKERS=1
 ADDON_NAME=Sateb Plugin
 EOF
+chmod 600 "$ENV_FILE"
 
 echo "  .env written."
 
@@ -152,10 +154,8 @@ cat > "$CADDYFILE" <<EOF
 ${COMET_DOMAIN} {
 	reverse_proxy comet:8000
 
-	basicauth /configure* {
-		${BASICAUTH_USER} ${BASICAUTH_HASH}
-	}
-	basicauth /admin* {
+	@comet_protected `path('/configure*') || path('/admin*') || path_regexp(r'^/[^/]+/configure(?:/.*)?$') || path('/docs*') || path('/openapi.json') || path('/redoc*') || path('/swagger*')`
+	basicauth @comet_protected {
 		${BASICAUTH_USER} ${BASICAUTH_HASH}
 	}
 

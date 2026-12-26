@@ -46,7 +46,7 @@ The setup script will ask you for:
 - An admin password for the web panels
 - Your timezone
 
-It will automatically generate all service passwords, configure the Caddyfile, and create your `.env` file.
+It will automatically generate all service passwords, configure the Caddyfile, and create your `.env` file with mode `0600`. The admin password is also used for Comet's native configuration-page password.
 
 ### 2. Start the stack
 
@@ -79,7 +79,7 @@ That's it! Go to `https://your-comet-domain/configure` to set up Stremio.
 
 ## Stremio Configuration
 
-1. Open `https://your-comet-domain/configure` (requires the admin credentials from setup)
+1. Open `https://your-comet-domain/configure` (requires the admin credentials from setup, then the same password for Comet's native prompt)
 2. Configure resolutions, languages, and your Real-Debrid API key
 3. Click **Install**
 
@@ -141,7 +141,7 @@ If you prefer to configure everything manually:
 ## Security Notes
 
 - Caddy manages HTTPS automatically via Let's Encrypt
-- `/configure` and `/admin` on Comet are protected with basicauth
+- `/configure`, `/{config}/configure`, `/admin`, `/docs`, `/openapi.json`, `/redoc` and `/swagger` on Comet are protected with Caddy basicauth. Comet's native `CONFIGURE_PAGE_PASSWORD` adds a second check for its configuration page.
 - Jackett is protected with global basicauth
 - MediaFlow is only accessible inside the Docker network
 - StremThru is only accessible inside the Docker network; it does not publish ports or require a domain/TLS

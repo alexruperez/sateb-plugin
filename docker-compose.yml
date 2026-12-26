@@ -13,6 +13,7 @@ services:
       FASTAPI_HOST: "0.0.0.0"
       FASTAPI_PORT: "8000"
       FASTAPI_WORKERS: "${FASTAPI_WORKERS:-1}"
+      CONFIGURE_PAGE_PASSWORD: "${CONFIGURE_PAGE_PASSWORD:?set CONFIGURE_PAGE_PASSWORD in .env}"
 
       # --- PostgreSQL ---
       DATABASE_TYPE: "postgresql"
