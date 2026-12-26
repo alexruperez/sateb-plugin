@@ -154,8 +154,12 @@ cat > "$CADDYFILE" <<EOF
 ${COMET_DOMAIN} {
 	reverse_proxy comet:8000
 
-	@comet_protected `path('/configure*') || path('/admin*') || path_regexp(r'^/[^/]+/configure(?:/.*)?$') || path('/docs*') || path('/openapi.json') || path('/redoc*') || path('/swagger*')`
+	@comet_protected path /configure* /admin* /docs* /openapi.json /redoc* /swagger*
+	@comet_encoded_config path_regexp ^/[^/]+/configure(?:/.*)?$
 	basicauth @comet_protected {
+		${BASICAUTH_USER} ${BASICAUTH_HASH}
+	}
+	basicauth @comet_encoded_config {
 		${BASICAUTH_USER} ${BASICAUTH_HASH}
 	}
 

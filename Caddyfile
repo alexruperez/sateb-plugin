@@ -9,8 +9,12 @@ comet.example.com {
 
 	# Protect configuration, admin and API documentation routes.
 	# Generate hash: docker run --rm caddy:2-alpine caddy hash-password --plaintext 'your_password'
-	@comet_protected `path('/configure*') || path('/admin*') || path_regexp(r'^/[^/]+/configure(?:/.*)?$') || path('/docs*') || path('/openapi.json') || path('/redoc*') || path('/swagger*')`
+	@comet_protected path /configure* /admin* /docs* /openapi.json /redoc* /swagger*
+	@comet_encoded_config path_regexp ^/[^/]+/configure(?:/.*)?$
 	basicauth @comet_protected {
+		# admin YOUR_BCRYPT_HASH
+	}
+	basicauth @comet_encoded_config {
 		# admin YOUR_BCRYPT_HASH
 	}
 
