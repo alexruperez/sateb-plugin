@@ -142,6 +142,7 @@ If you prefer to configure everything manually:
 
 - Caddy manages HTTPS automatically via Let's Encrypt
 - `/configure`, `/{config}/configure`, `/admin`, `/docs`, `/openapi.json`, `/redoc` and `/swagger` on Comet are protected with Caddy basicauth. Comet's native `CONFIGURE_PAGE_PASSWORD` adds a second check for its configuration page.
+- Enabling Comet's native password also adds `/s/<token>` to newly generated Stremio manifest URLs. On an existing installation, reinstall the add-on from `/configure` after enabling it; otherwise previously installed manifest URLs may stop working.
 - Jackett is protected with global basicauth
 - MediaFlow is only accessible inside the Docker network
 - StremThru is only accessible inside the Docker network; it does not publish ports or require a domain/TLS
