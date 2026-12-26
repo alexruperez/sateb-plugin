@@ -93,15 +93,16 @@ Host=zilean-postgres;Port=5432;Database=zilean;Username=zilean;Password=XXX;Time
 
 ## Security
 
-- Caddy handles all HTTPS (Let's Encrypt)
-- `/configure` and `/admin` on Comet protected with basicauth
-- Jackett protected with basicauth on all routes
-- MediaFlow only accessible within Docker network (no Caddyfile entry)
-- StremThru only accessible within Docker network; port 8080 is not published
-- Comet sends debrid requests to the local StremThru instance instead of a public endpoint
-- `PROXY_DEBRID_STREAM_DEBRID_DEFAULT_APIKEY` is empty — users must provide their own RD key
-- Admin dashboard password regenerates on each restart (check logs or set `ADMIN_DASHBOARD_PASSWORD`)
-- Headers: `-Server`, `X-Content-Type-Options nosniff`, `X-Frame-Options DENY`, `Referrer-Policy no-referrer`
+- Caddy handles all HTTPS (Let's Encrypt).
+- Caddy Basic Auth protects Comet's `/configure*`, `/{b64config}/configure` (including subpaths), `/admin*`, `/docs*`, `/openapi.json`, `/redoc*`, and `/swagger*` routes. The encoded-config route is matched separately with `^/[^/]+/configure(?:/.*)?$`.
+- Jackett is protected with Basic Auth on all routes.
+- Comet's native `CONFIGURE_PAGE_PASSWORD` is optional and unset by default. Enabling it adds `/s/<token>` to newly generated manifest URLs; existing Stremio addons must be reinstalled to adopt those URLs. Keep Caddy Basic Auth enabled either way.
+- MediaFlow is only accessible within the Docker network (no Caddyfile entry).
+- StremThru is only accessible within the Docker network; port 8080 is not published.
+- Comet sends debrid requests to the local StremThru instance instead of a public endpoint.
+- `PROXY_DEBRID_STREAM_DEBRID_DEFAULT_APIKEY` is empty — users must provide their own RD key.
+- Admin dashboard password regenerates on each restart (check logs or set `ADMIN_DASHBOARD_PASSWORD`).
+- Headers: `-Server`, `X-Content-Type-Options nosniff`, `X-Frame-Options DENY`, `Referrer-Policy no-referrer`.
 
 ## Docker Operations
 
@@ -116,6 +117,18 @@ sudo docker compose ps                   # Check status
 ```bash
 sudo docker compose up -d --no-deps <service>   # Only recreates that service
 ```
+
+### Update Caddy safely on an existing installation:
+
+- Back up `Caddyfile`, `docker-compose.yml`, and `.env` privately first. Preserve existing domains, Basic Auth hashes, credentials, and `.env`; do not rerun `setup.sh` or copy `.env.example` over `.env`.
+- Merge only the required matcher changes into a customized `Caddyfile`.
+- Validate, then recreate Caddy so its file bind mount is refreshed:
+  ```bash
+  sudo docker compose config -q
+  sudo docker compose run --rm --no-deps --entrypoint caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+  sudo docker compose up -d --no-deps --force-recreate caddy
+  ```
+- A plain `docker compose restart caddy` may retain a stale file bind mount. Verify Caddy and Comet status and confirm the protected docs route returns `401` without credentials.
 
 ### Update images:
 ```bash

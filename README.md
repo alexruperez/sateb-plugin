@@ -46,7 +46,7 @@ The setup script will ask you for:
 - An admin password for the web panels
 - Your timezone
 
-It will automatically generate all service passwords, configure the Caddyfile, and create your `.env` file with mode `0600`. The admin password protects the Caddy configuration and Jackett panels.
+It will automatically generate service credentials, configure the Caddyfile, and create your `.env` file with mode `0600`. Caddy Basic Auth protects Comet's configuration, administration and API-documentation routes, plus the Jackett panel.
 
 ### 2. Start the stack
 
@@ -79,13 +79,49 @@ That's it! Go to `https://your-comet-domain/configure` to set up Stremio.
 
 ## Stremio Configuration
 
-1. Open `https://your-comet-domain/configure` (requires the admin credentials from setup)
+1. Open `https://your-comet-domain/configure` (requires the Caddy Basic Auth credentials created at setup)
 2. Configure resolutions, languages, and your Real-Debrid API key
 3. Click **Install**
 
 For torrent mode (without Real-Debrid): install the addon a second time without an API key and with "Enable Torrent Mode" enabled.
 
-Optional: set `CONFIGURE_PAGE_PASSWORD` in `.env` for Comet's own configuration-page login. It is intentionally disabled by default to preserve existing manifest URLs; if enabled on an existing deployment, reinstall its Stremio add-ons.
+### Comet routes protected by Caddy
+
+Caddy Basic Auth protects these Comet routes, including their matching path variants:
+
+- `/configure*`
+- `/{b64config}/configure` and its subpaths (the encoded-config route)
+- `/admin*`
+- `/docs*`
+- `/openapi.json`
+- `/redoc*`
+- `/swagger*`
+
+This protection is enforced at the reverse proxy and remains in place independently of Cloudflare.
+
+### Optional native Comet authentication
+
+`CONFIGURE_PAGE_PASSWORD` is optional and unset by default. If enabled in the existing `.env`, Comet adds an `/s/<token>` prefix to newly generated manifest URLs. This is an additional check, not a replacement for Caddy Basic Auth. Existing Stremio installations may keep using their old URLs, so reinstall each affected addon from the configuration page after enabling the native password.
+
+### Update an existing installation without resetting it
+
+Do **not** rerun `setup.sh` on a deployed stack: it can regenerate credentials and overwrite local configuration. Keep the existing domains, Caddy Basic Auth hashes, Compose credentials and `.env` values.
+
+1. Back up `Caddyfile`, `docker-compose.yml` and `.env` to a private location; preserve `.env` permissions (normally `0600`). Never commit `.env`.
+2. Update the repository, then merge the Caddy matcher changes into the existing `Caddyfile` if it contains custom domains or credentials. Do not replace `.env` with `.env.example` and do not regenerate existing credentials.
+3. Validate before applying:
+   ```bash
+   sudo docker compose config -q
+   sudo docker compose run --rm --no-deps --entrypoint caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   ```
+4. Recreate only Caddy so Docker refreshes the bind mount and Caddy reads the updated file:
+   ```bash
+   sudo docker compose up -d --no-deps --force-recreate caddy
+   ```
+   A plain `docker compose restart caddy` may leave a file bind mount attached to its previous inode.
+5. Confirm Caddy and Comet are running, then check an unauthenticated request to `https://your-comet-domain/openapi.json` returns `401`.
+
+If you intentionally add or change `CONFIGURE_PAGE_PASSWORD`, also recreate Comet with `sudo docker compose up -d --no-deps comet` and reinstall the affected Stremio addons to adopt their new manifest URLs.
 
 ## Common Operations
 
