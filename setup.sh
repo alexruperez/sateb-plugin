@@ -136,7 +136,10 @@ JACKETT_API_KEY=
 
 BASICAUTH_USER=${BASICAUTH_USER}
 BASICAUTH_HASH=${BASICAUTH_HASH}
-CONFIGURE_PAGE_PASSWORD=${ADMIN_PASSWORD}
+
+# Optional native Comet login. Enabling it adds /s/<token> to new manifest URLs;
+# reinstall existing Stremio add-ons after opting in.
+# CONFIGURE_PAGE_PASSWORD=
 
 TZ=${TZ}
 

@@ -46,7 +46,7 @@ The setup script will ask you for:
 - An admin password for the web panels
 - Your timezone
 
-It will automatically generate all service passwords, configure the Caddyfile, and create your `.env` file with mode `0600`. The admin password is also used for Comet's native configuration-page password.
+It will automatically generate all service passwords, configure the Caddyfile, and create your `.env` file with mode `0600`. The admin password protects the Caddy configuration and Jackett panels.
 
 ### 2. Start the stack
 
@@ -79,11 +79,13 @@ That's it! Go to `https://your-comet-domain/configure` to set up Stremio.
 
 ## Stremio Configuration
 
-1. Open `https://your-comet-domain/configure` (requires the admin credentials from setup, then the same password for Comet's native prompt)
+1. Open `https://your-comet-domain/configure` (requires the admin credentials from setup)
 2. Configure resolutions, languages, and your Real-Debrid API key
 3. Click **Install**
 
 For torrent mode (without Real-Debrid): install the addon a second time without an API key and with "Enable Torrent Mode" enabled.
+
+Optional: set `CONFIGURE_PAGE_PASSWORD` in `.env` for Comet's own configuration-page login. It is intentionally disabled by default to preserve existing manifest URLs; if enabled on an existing deployment, reinstall its Stremio add-ons.
 
 ## Common Operations
 
@@ -141,7 +143,7 @@ If you prefer to configure everything manually:
 ## Security Notes
 
 - Caddy manages HTTPS automatically via Let's Encrypt
-- `/configure`, `/{config}/configure`, `/admin`, `/docs`, `/openapi.json`, `/redoc` and `/swagger` on Comet are protected with Caddy basicauth. Comet's native `CONFIGURE_PAGE_PASSWORD` adds a second check for its configuration page.
+- `/configure`, `/{config}/configure`, `/admin`, `/docs`, `/openapi.json`, `/redoc` and `/swagger` on Comet are protected with Caddy basicauth. Comet's optional native `CONFIGURE_PAGE_PASSWORD` adds a second check when explicitly enabled.
 - Enabling Comet's native password also adds `/s/<token>` to newly generated Stremio manifest URLs. On an existing installation, reinstall the add-on from `/configure` after enabling it; otherwise previously installed manifest URLs may stop working.
 - Jackett is protected with global basicauth
 - MediaFlow is only accessible inside the Docker network
