@@ -188,6 +188,10 @@ If you prefer to configure everything manually:
 - `PROXY_DEBRID_STREAM_DEBRID_DEFAULT_APIKEY` is empty — each user provides their own Real-Debrid key
 - Comet's admin dashboard password regenerates on each restart (check logs or set `ADMIN_DASHBOARD_PASSWORD` in `.env`)
 
+## Security Acknowledgments
+
+Thanks to **FB Ari Suryo DP – [djava.cc](https://djava.cc)** for responsibly reporting an authentication bypass in the Caddy configuration protecting the Comet configuration interface.
+
 ## Important Notes
 
 - **Background Scraper** pre-caches popular content every hour for instant searches
